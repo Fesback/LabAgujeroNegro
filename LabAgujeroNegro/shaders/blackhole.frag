@@ -11,10 +11,22 @@ uniform vec3 uCamUp;
 uniform float uTanFov;
 uniform sampler2D  uStarMap;
 uniform float uExposicion;
+uniform bool uCurvatura;
 
 const float PI = 3.14159265359;
 const float RS = 1.0;
-const int MAX_PASOS = 300;
+const int MAX_PASOS = 500;
+
+
+//Aceleracion gravitttacional efectiva de un foton (c=1)
+// a = -(3/2) * RS * h^2 * pos / |pos|^5
+
+vec3 aceleracion(vec3 pos, float h2)
+{
+	float r2 = dot(pos, pos);
+	float r = sqrt(r2);
+	return -1.5 * RS * h2 * pos / (r2 * r2 * r);
+}
 
 void main() 
 {
@@ -24,48 +36,77 @@ void main()
 	vec3 rd = normalize(uCamForward + (p.x * uCamRight + p.y * uCamUp) * 2.0 * uTanFov);
 
 
+	// Direccion inicial del rayo
+	// con curvatura se pasa del marco del observador estatico a coordenadas de Schwarzschild: cimponente radial se escala por sqrt (1 - RS/D)
+	vec3 vel = rd;
+	if (uCurvatura) {
+		float D = length(ro);
+		vec3 radial = ro / D;
+		vec3 vr = radial * dot(rd, radial);
+		vec3 vt = rd - vr;
+		float f = max(1.0 - RS / D, 0.0001);
+		vel = normalize(vr * sqrt(f) + vt);
+	}
+
+
 	// Bucle de marcha del rayo
 	vec3 pos = ro;
-	vec3 dir = rd;
-	bool cayo = false;
-	float rEscape = max (2.0 * length(ro), 20.0);
+	vec3 hv = cross(pos, vel);
+	float h2 = dot(hv, hv);
+	bool escapo = false;
+	float rEscape = max(2.0 * length(ro), 30.0);
 
 	for (int i = 0; i < MAX_PASOS; i++)
 	{
 		float r = length(pos);
 
-		if(r < RS) {
-				cayo = true;
+		if(r < RS) break;
+		if(r > rEscape && dot(pos, vel) > 0.0) {
+				escapo = true;
 				break;
 		}
-		if (r > rEscape && dot(pos, dir) > 0.0)
-		break;
 
-		float dt = clamp(0.25 * (r - RS), 0.01, 2.0);
-		pos += dir * dt;
+		float dt = clamp(0.05 * r, 0.03, 4.0);
+
+		if (uCurvatura) {
+			vec3 k1x = vel;
+			vec3 k1v = aceleracion(pos, h2);
+
+			vec3 k2x = vel + 0.5 * dt * k1v;
+			vec3 k2v = aceleracion(pos + 0.5 * dt * k1x, h2);
+
+			vec3 k3x = vel + 0.5 * dt * k2v;
+			vec3 k3v = aceleracion(pos + 0.5 * dt * k2x, h2);
+
+			vec3 k4x = vel + dt * k3v;
+			vec3 k4v = aceleracion(pos + dt * k3x, h2);
+
+			pos += (dt / 6.0) * (k1x + 2.0 * k2x + 2.0 * k3x + k4x);
+			vel += (dt / 6.0) * (k1v + 2.0 * k2v + 2.0 * k3v + k4v);
+		} else {
+			pos += vel * dt;
+		}	
 	}
 
 
-	//coordenadas de textura a partir de la direccion del rayo
-	float lon =  atan(dir.z, dir.x);
+	// COLOR
+	// Direccion FINAL del rayo = tangente de su trayectoria al escapar
+	vec3 dir = normalize(vel);
+
+	float lon = atan(dir.z, dir.x);
 	float lat = asin(clamp(dir.y, -1.0, 1.0));
 	vec2 uv = vec2(lon / (2.0 * PI) + 0.5, lat / PI + 0.5);
 
-
-	// derivadas calculadas fuera de cualquier  if de lo contrario quedan indefinicas
-	// en la costura (lon = +-PI) u salta de 1  a 0 y el mipmap elegiria un nivel minimo, se ve como una linea
+	//truco de la costura
 	vec2 uvB = vec2(fract(uv.x + 0.5) - 0.5, uv.y);
 	vec2 ddx = (fwidth(uv.x) < fwidth(uvB.x)) ? dFdx(uv) : dFdx(uvB);
 	vec2 ddy = (fwidth(uv.x) < fwidth(uvB.x)) ? dFdy(uv) : dFdy(uvB);
 
 	vec3 col;
-	if (cayo) {
-		vec3 n = normalize(pos);
-		float luz = max(dot(n, normalize(vec3(1.0, 1.0, 0.5))), 0.0);
-		col = vec3(0.05) + 0.9 * luz * vec3(0.8, 0.5, 0.3);
-
-	} else {
+	if (escapo) {
 		col = textureGrad(uStarMap, uv, ddx, ddy).rgb * uExposicion;
+	} else {
+		col = vec3(0.0);
 	}
 
 	FragColor = vec4(col, 1.0);	

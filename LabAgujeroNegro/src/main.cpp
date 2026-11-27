@@ -125,6 +125,7 @@ int main()
 	CamaraOrbital camara;
 	GLuint texEstrellas = cargarTextura("assets/starmap_2020_4k.png");
 	float exposicion = 1.0f;
+	bool curvatura = true;
 
 	while (!glfwWindowShouldClose(ventana))
 	{
@@ -164,6 +165,7 @@ int main()
 		ImGui::SliderFloat("Distancia", &camara.distancia, 1.5f, 100.0f);
 		ImGui::SliderFloat("Campo de vision", &camara.fov, 30.0f, 120.0f);
 		ImGui::SliderFloat("Exoisicion de fondo", &exposicion, 0.1f, 4.0f);
+		ImGui::Checkbox("Curvatura (relatividad general)", &curvatura);
 		if (ImGui::Button("Reiniciar camara"))
 			camara.reiniciar();
 		ImGui::End();
@@ -179,6 +181,7 @@ int main()
 		enviarVec3(programa, "uCamUp", camara.arriba());
 		glUniform1f(glGetUniformLocation(programa, "uTanFov"), camara.tanMedioFov());
 		glUniform1f(glGetUniformLocation(programa, "uExposicion"), exposicion);
+		glUniform1i(glGetUniformLocation(programa, "uCurvatura"), curvatura ? 1 : 0);
 
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, texEstrellas);
