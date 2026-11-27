@@ -12,6 +12,9 @@ uniform float uTanFov;
 uniform sampler2D  uStarMap;
 uniform float uExposicion;
 uniform bool uCurvatura;
+uniform int uMaxPasos;
+uniform float uFactorPaso;
+uniform bool uDepurar;
 
 const float PI = 3.14159265359;
 const float RS = 1.0;
@@ -54,16 +57,24 @@ void main()
 	vec3 hv = cross(pos, vel);
 	float h2 = dot(hv, hv);
 	bool escapo = false;
+	bool cayo = false;
 	float rEscape = max(2.0 * length(ro), 30.0);
 
 	for (int i = 0; i < MAX_PASOS; i++)
 	{
+
+		if (i >= uMaxPasos) break;
+
 		float r = length(pos);
 
-		if(r < RS) break;
-		if(r > rEscape && dot(pos, vel) > 0.0) {
-				escapo = true;
-				break;
+		if(r < RS) {
+			cayo = true;
+			break;
+		}
+
+		if (r > rEscape && dot(pos, vel) > 0.0) {
+			escapo = true;
+			break;
 		}
 
 		float dt = clamp(0.05 * r, 0.03, 4.0);
@@ -88,6 +99,8 @@ void main()
 		}	
 	}
 
+	bool agotado = !escapo && !cayo;
+
 
 	// COLOR
 	// Direccion FINAL del rayo = tangente de su trayectoria al escapar
@@ -105,9 +118,10 @@ void main()
 	vec3 col;
 	if (escapo) {
 		col = textureGrad(uStarMap, uv, ddx, ddy).rgb * uExposicion;
+	} else if (agotado && uDepurar) {
+		col = vec3(0.9, 0.1, 0.1);
 	} else {
 		col = vec3(0.0);
 	}
-
 	FragColor = vec4(col, 1.0);	
 }

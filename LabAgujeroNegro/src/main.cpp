@@ -127,6 +127,10 @@ int main()
 	float exposicion = 1.0f;
 	bool curvatura = true;
 
+	int  maxPasos = 500;
+	float factorPaso = 0.05f;
+	bool depurar = false;
+
 	while (!glfwWindowShouldClose(ventana))
 	{
 		glfwPollEvents();
@@ -166,6 +170,9 @@ int main()
 		ImGui::SliderFloat("Campo de vision", &camara.fov, 30.0f, 120.0f);
 		ImGui::SliderFloat("Exoisicion de fondo", &exposicion, 0.1f, 4.0f);
 		ImGui::Checkbox("Curvatura (relatividad general)", &curvatura);
+		ImGui::SliderInt("Passos maximos", &maxPasos, 50, 1500);
+		ImGui::SliderFloat("Tamano de paso", &factorPaso, 0.01f, 0.2f);
+		ImGui::Checkbox("Marcar rayos sin terminar (rojo)", &depurar);
 		if (ImGui::Button("Reiniciar camara"))
 			camara.reiniciar();
 		ImGui::End();
@@ -182,6 +189,9 @@ int main()
 		glUniform1f(glGetUniformLocation(programa, "uTanFov"), camara.tanMedioFov());
 		glUniform1f(glGetUniformLocation(programa, "uExposicion"), exposicion);
 		glUniform1i(glGetUniformLocation(programa, "uCurvatura"), curvatura ? 1 : 0);
+		glUniform1i(glGetUniformLocation(programa, "uMaxPasos"), maxPasos);
+		glUniform1f(glGetUniformLocation(programa, "uFactorPaso"), factorPaso);
+		glUniform1i(glGetUniformLocation(programa, "uDepurar"), depurar ? 1 : 0);
 
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, texEstrellas);
