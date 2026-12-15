@@ -132,6 +132,10 @@ int main()
 	float factorPaso = 0.05f;
 	bool depurar = false;
 	bool mostrarTeorico = false;
+	bool disco = true;
+	float radioExterno = 12.0f;
+	float tempInterna = 9000.0f;
+	float brilloDisco = 6.0f;
 
 	while (!glfwWindowShouldClose(ventana))
 	{
@@ -188,8 +192,15 @@ int main()
 		ImGui::Checkbox("Marcar rayos sin terminar (rojo)", &depurar);
 
 		ImGui::Separator();
+		ImGui::Text("Disco de acrecion");
+		ImGui::Checkbox("Mostrar disco", &disco);
+		ImGui::SliderFloat("Radio externo (rs)", &radioExterno, 4.0f, 25.0f);
+		ImGui::SliderFloat("Temperatura interna (K)", &tempInterna, 3000.0f, 30000.0f);
+		ImGui::SliderFloat("Brillo del disco", &brilloDisco, 0.5f, 20.0f);
+
+		ImGui::Separator();
 		ImGui::Text("Validacion");
-		ImGui::Text("Framebuffer: %d x %d, ancho, alto");
+		ImGui::Text("Framebuffer: %d x %d", ancho, alto);
 		ImGui::Checkbox("Circulo teorico de la sombra", &mostrarTeorico);
 		if (sombraValida)
 			ImGui::Text("Radio teorico: %.1f px", pRad * alto);
@@ -221,6 +232,10 @@ int main()
 		glUniform1i(glGetUniformLocation(programa, "uMaxPasos"), maxPasos);
 		glUniform1f(glGetUniformLocation(programa, "uFactorPaso"), factorPaso);
 		glUniform1i(glGetUniformLocation(programa, "uDepurar"), depurar ? 1 : 0);
+		glUniform1i(glGetUniformLocation(programa, "uDisco"), disco ? 1 : 0);
+		glUniform1f(glGetUniformLocation(programa, "uRadioExterno"), radioExterno);
+		glUniform1f(glGetUniformLocation(programa, "uTempInterna"), tempInterna);
+		glUniform1f(glGetUniformLocation(programa, "uBrilloDisco"), brilloDisco);
 
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, texEstrellas);

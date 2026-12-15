@@ -15,10 +15,16 @@ uniform bool uCurvatura;
 uniform int uMaxPasos;
 uniform float uFactorPaso;
 uniform bool uDepurar;
+uniform bool uDisco;
+uniform float uRadioExterno;
+uniform float uTempInterna;
+uniform float uBrilloDisco;
+
 
 const float PI = 3.14159265359;
 const float RS = 1.0;
-const int MAX_PASOS = 500;
+const float R_INTERNO = 3.0 * RS;
+const int LIMITE_PASOS = 1500;
 
 
 //Aceleracion gravitttacional efectiva de un foton (c=1)
@@ -30,6 +36,22 @@ vec3 aceleracion(vec3 pos, float h2)
 	float r = sqrt(r2);
 	return -1.5 * RS * h2 * pos / (r2 * r2 * r);
 }
+
+
+//temperatura (kelvin) -> color rgb aproximado de cuerpo negro
+vec3 cuerpoNegro(float kelvin)
+{
+    float t = clamp(kelvin, 1000.0, 40000.0) / 100.0;
+    vec3 c;
+    c.r = (t <= 66.0) ? 1.0
+        : 1.292936 * pow(max(t - 60.0, 1.0), -0.1332047);
+    c.g = (t <= 66.0) ? 0.390082 * log(t) - 0.631841
+        : 1.129891 * pow(max(t - 60.0, 1.0), -0.0755148);
+    c.b = (t >= 66.0) ? 1.0
+        : ((t <= 19.0) ? 0.0 : 0.543207 * log(t - 10.0) - 1.196254);
+    return clamp(c, 0.0, 1.0);
+}
+
 
 void main() 
 {
@@ -58,9 +80,11 @@ void main()
 	float h2 = dot(hv, hv);
 	bool escapo = false;
 	bool cayo = false;
+	bool tocoDisco = false;
+	vec3 colorDisco = vec3(0.0);
 	float rEscape = max(2.0 * length(ro), 30.0);
 
-	for (int i = 0; i < MAX_PASOS; i++)
+	for (int i = 0; i < LIMITE_PASOS; i++)
 	{
 
 		if (i >= uMaxPasos) break;
@@ -77,6 +101,7 @@ void main()
 			break;
 		}
 
+		vec3 anterior = pos;
 		float dt = clamp(0.05 * r, 0.03, 4.0);
 
 		if (uCurvatura) {
@@ -97,7 +122,23 @@ void main()
 		} else {
 			pos += vel * dt;
 		}	
-	}
+	
+
+	// Cruce del plano ecuatorial (y = 0)
+	if (uDisco && anterior.y * pos.y < 0.0) {
+            float s      = anterior.y / (anterior.y - pos.y);
+            vec3  punto  = mix(anterior, pos, s);
+            float rPunto = length(punto);
+
+            if (rPunto >= R_INTERNO && rPunto <= uRadioExterno) {
+                float T     = uTempInterna * pow(rPunto / R_INTERNO, -0.75);
+                float flujo = pow(R_INTERNO / rPunto, 3.0);      // proporcional a T^4
+                colorDisco  = cuerpoNegro(T) * flujo * uBrilloDisco;
+                tocoDisco   = true;
+                break;
+            }
+        }
+    }
 
 	bool agotado = !escapo && !cayo;
 
@@ -116,7 +157,9 @@ void main()
 	vec2 ddy = (fwidth(uv.x) < fwidth(uvB.x)) ? dFdy(uv) : dFdy(uvB);
 
 	vec3 col;
-	if (escapo) {
+	if(tocoDisco) {
+		col = 1.0 - exp(-colorDisco);
+	} else if (escapo) {
 		col = textureGrad(uStarMap, uv, ddx, ddy).rgb * uExposicion;
 	} else if (agotado && uDepurar) {
 		col = vec3(0.9, 0.1, 0.1);
