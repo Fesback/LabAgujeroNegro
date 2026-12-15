@@ -11,6 +11,7 @@
 #include "Texture.h"
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
+#include <cmath>
 
 
 
@@ -130,6 +131,7 @@ int main()
 	int  maxPasos = 500;
 	float factorPaso = 0.05f;
 	bool depurar = false;
+	bool mostrarTeorico = false;
 
 	while (!glfwWindowShouldClose(ventana))
 	{
@@ -160,6 +162,17 @@ int main()
 				camara.acercar(io.MouseWheel);
 		}
 
+		// Prediccion teorica del radio de la sombra (para validar)
+		float Dcam = camara.distancia;
+		float sinA = (2.598076f / Dcam) * std::sqrt(1.0f - 1.0f / Dcam);
+		bool sombraValida = (sinA < 0.99f);
+		float pRad = 0.0f;
+		if (sombraValida) {
+			float tanA = sinA / std::sqrt(1.0f - sinA * sinA);
+			pRad = tanA / (2.0f * camara.tanMedioFov());
+		}
+
+
 		//Panel de control
 		ImGui::Begin("Panel de control");
 		ImGui::Text("FPS: %.1f", io.Framerate);
@@ -173,9 +186,25 @@ int main()
 		ImGui::SliderInt("Passos maximos", &maxPasos, 50, 1500);
 		ImGui::SliderFloat("Tamano de paso", &factorPaso, 0.01f, 0.2f);
 		ImGui::Checkbox("Marcar rayos sin terminar (rojo)", &depurar);
+
+		ImGui::Separator();
+		ImGui::Text("Validacion");
+		ImGui::Text("Framebuffer: %d x %d, ancho, alto");
+		ImGui::Checkbox("Circulo teorico de la sombra", &mostrarTeorico);
+		if (sombraValida)
+			ImGui::Text("Radio teorico: %.1f px", pRad * alto);
+		else
+			ImGui::Text("Radio teorico: no aplica (camara muy cerca)");
+
 		if (ImGui::Button("Reiniciar camara"))
 			camara.reiniciar();
 		ImGui::End();
+
+		if (mostrarTeorico && sombraValida) {
+			ImVec2 centro(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
+			ImGui::GetForegroundDrawList()->AddCircle(
+				centro, pRad * io.DisplaySize.y, IM_COL32(0, 255, 120, 255), 128, 1.5f);
+		}
 
 		// Escena
 
